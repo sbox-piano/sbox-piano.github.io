@@ -1,0 +1,98 @@
+# Puts this site online, together with a fresh copy of Arijan's converter (https://github.com/ArijanJ/midi-converter), which goes into the
+# folder "converter". It runs when something here changes, and four times a day to see whether he changed something. If his newest version
+# can't be built, or lacks what main.js uses of it, the site stays as it is.
+name: Publish
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: site
+          persist-credentials: false
+
+      - name: Look for a newer converter
+        id: look
+        run: |
+          newest=$(git ls-remote https://github.com/ArijanJ/midi-converter refs/heads/main | cut -f1)
+          name=${GITHUB_REPOSITORY#*/}
+          home=${GITHUB_REPOSITORY_OWNER,,}.github.io
+          if [ "${name,,}" != "$home" ]; then home=$home/$name; fi
+          online=$(curl -sfL "https://$home/converter/version.txt" || true)
+          echo "newest $newest, online $online"
+          test -n "$newest"
+          go=yes
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$newest" = "$online" ]; then go=no; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.look.outputs.go == 'yes'
+        with:
+          repository: ArijanJ/midi-converter
+          ref: ${{ steps.look.outputs.newest }}
+          path: theirs
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.look.outputs.go == 'yes'
+        with:
+          node-version: 22
+
+      # When only this site changed, the copy that is in it already will do if his can't be built
+      - name: Build the converter
+        if: steps.look.outputs.go == 'yes'
+        continue-on-error: ${{ github.event_name == 'push' }}
+        run: |
+          cd theirs
+          npm ci --ignore-scripts
+          npm run build
+          bash ../site/.github/check.sh public
+          rm -rf ../site/converter
+          cp -r public ../site/converter
+          rm -f ../site/converter/build/*.map
+          cp LICENSE ../site/converter/LICENSE
+          echo "${{ steps.look.outputs.newest }}" > ../site/converter/version.txt
+
+      - name: Leave out what isn't for visitors
+        if: steps.look.outputs.go == 'yes'
+        run: rm -rf site/.git site/.github
+
+      - uses: actions/configure-pages@v5
+        if: steps.look.outputs.go == 'yes'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.look.outputs.go == 'yes'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.go == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
