@@ -39,6 +39,7 @@ function joined( found ) {
 	playNote = link.openNotes();
 	link.lost = () => {
 		pick( 'muted' ).hidden = true;
+		PianoAnalog.isWanted = false;
 		if ( isElsewhere ) return;
 		rest();
 
@@ -46,7 +47,8 @@ function joined( found ) {
 		setTimeout( () => !isElsewhere && connect( 1 ), 8000 );
 	};
 	link.told = note => {
-		if ( 'midi' in note ) pick( 'muted' ).hidden = note.midi !== false;
+		if ( 'midi' in note ) pick( 'muted' ).hidden = note.midi !== false || !PianoKeyboards.list().length;
+		if ( 'keys' in note ) PianoAnalog.isWanted = note.keys === true;
 		if ( note.version > PianoLink.version ) renew();
 	};
 	say( 'on', 'Connected to your piano' );
@@ -64,7 +66,7 @@ function renew() {
 
 // Waits for the next time someone sits down at the piano with MIDI switched on, or opens this page from there
 async function rest() {
-	say( 'busy', 'Waiting for your piano', 'Sit down at the piano. With MIDI switched on there, it finds this page by itself, and otherwise when you click Create in Sheets.' );
+	say( 'busy', 'Waiting for your piano', 'Sit down at the piano. With MIDI or an analog keyboard switched on there, it finds this page by itself, and otherwise when you click Create in Sheets.' );
 	if ( resting ) return;
 	const stop = resting = new AbortController();
 	const found = await PianoLink.wait( room + 'b', key, 14 * 24 * 60, { side: 'browser', stop: stop.signal, isPatient: true } );
@@ -116,35 +118,51 @@ const keyNames = [ 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', '
 let lastPlayed = '', isDrawing = false;
 
 PianoKeyboards.play = bytes => playNote( bytes );
-PianoKeyboards.heard = ( isPedal, number, strength ) => {
-	lastPlayed = isPedal ? `${ pedalNames[number] } ${ strength }` : `${ keyNames[number % 12] }${ Math.floor( number / 12 ) - 1 }, strength ${ strength }`;
+PianoKeyboards.heard = ( isPedal, number, strength ) =>
+	tellPlayed( isPedal ? `${ pedalNames[number] } ${ strength }` : `${ keyNames[number % 12] }${ Math.floor( number / 12 ) - 1 }, strength ${ strength }` );
+PianoAnalog.struck = ( key, strength, time ) => {
+	const ms = Math.round( time ) & 0xffff;
+	playNote( Uint8Array.of( 0xa0, key, strength, ms & 255, ms >> 8 ) );
+};
+PianoAnalog.heard = ( key, strength ) => tellPlayed( `Key ${ key }, strength ${ strength }` );
+
+function tellPlayed( text ) {
+	lastPlayed = text;
 	if ( isDrawing || document.hidden ) return;
 	isDrawing = true;
 	requestAnimationFrame( () => {
 		isDrawing = false;
 		pick( 'played' ).textContent = lastPlayed;
 	} );
-};
+}
 
 function showKeyboards() {
-	const list = PianoKeyboards.list(), isOn = PianoKeyboards.isOn();
+	const list = PianoKeyboards.list(), isOn = PianoKeyboards.isOn(), analog = PianoAnalog.list();
 	pick( 'allow' ).hidden = isOn || !PianoKeyboards.canAsk;
-	pick( 'keyboards' ).replaceChildren( ...list.map( one => {
+	pick( 'analog' ).hidden = !PianoAnalog.canAsk;
+	pick( 'analogState' ).hidden = !analog.length;
+	const rows = [ ...list.map( one => [ one, PianoKeyboards ] ), ...analog.map( one => [ one, PianoAnalog ] ) ];
+	pick( 'keyboards' ).replaceChildren( ...rows.map( ( [ one, owner ] ) => {
 		const row = document.createElement( 'label' ), box = document.createElement( 'input' ), name = document.createElement( 'span' ), about = document.createElement( 'span' );
 		box.type = 'checkbox';
 		box.checked = one.isOn;
-		box.onchange = () => PianoKeyboards.set( one.name, box.checked );
+		box.onchange = () => owner.set( one.name, box.checked );
 		name.textContent = one.name;
 		about.className = 'about';
-		about.textContent = one.isOn && one.isBusy ? 'Another program is using it. Close that and plug it in again.' : '';
+		about.textContent = one.isOn && one.isBusy ? 'Another program is using it. Close that and plug it in again.' : one.isOn && one.about || '';
 		row.append( box, name, about );
 		return row;
 	} ) );
 	pick( 'midiState' ).textContent = !PianoKeyboards.canAsk ? "This browser can't read MIDI keyboards." : !isOn ? 'Your browser asks you to allow it.'
 		: !list.length ? 'No keyboard found. Plug it in and switch it on, and it shows up here.' : 'Keep this page open while you play. It can be behind the game.';
-	playNote( JSON.stringify( { keyboards: PianoKeyboards.names() } ) );
+	playNote( JSON.stringify( { keyboards: PianoKeyboards.names(), analog: PianoAnalog.names() } ) );
 }
-PianoKeyboards.changed = showKeyboards;
+PianoKeyboards.changed = PianoAnalog.changed = showKeyboards;
+pick( 'analog' ).onclick = async () => {
+	try { if ( !await PianoAnalog.ask() ) pick( 'played' ).textContent = "That one doesn't tell how fast its keys go down."; }
+	catch { /* the player closed the list */ }
+};
+PianoAnalog.start();
 
 async function startKeyboards() {
 	try { await PianoKeyboards.start(); }

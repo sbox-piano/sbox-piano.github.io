@@ -5,7 +5,7 @@
 const PianoLink = ( () => {
 	const service = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.5';
 	// Goes up when an open page can't go on with the game's newest one, which is always loaded anew
-	const version = 3;
+	const version = 4;
 	const piece = 60000, mostOnTheWay = 3 * piece, mostBytes = 60 << 20;
 	const sleep = time => new Promise( done => setTimeout( done, time ) );
 

@@ -4,7 +4,8 @@
 //                #give.<file>.<at>.<count>      so many bytes of a file, from there on
 //                #done.<file>.<yes|no>.<text>   what became of it
 //                #wait.<file>                   someone plays, so the file has to wait for a moment
-//                #midi.<on|off>                 whether the piano listens to MIDI, for the page in the browser to say
+//                #midi.<on|off>.<keys|still>    whether the piano listens to MIDI, for the page in the browser to say, and whether the keys of
+//                                               the computer are played right now, so that an analog keyboard may tell how fast they go down
 //   this page    #room.<room>.<key>             what the address for the browser has to end with
 //                #ready.<count>                 the browser is there, and so many files came
 //                #here.<file>.<size>.<kind>.<name>    the kind is text, file, or page when more of the same files follow
@@ -12,7 +13,8 @@
 //                #busy   the file waits, and only notes come
 //                #lost   the browser went away, and this waits for it      #asleep   it stopped waiting      #away   nobody is there
 // While the browser is there, what this page writes ends with the notes from its MIDI keyboards:
-//   /<session>.<how many there were>.<the last of them in base64, five bytes each>.<names of the keyboards>
+//   /<session>.<how many there were>.<the last of them in base64, five bytes each>.<names of the keyboards, and in a second line the analog one>
+// A strike on an analog keyboard is one of them too: 0xa0, the number of its key, and how fast it went down.
 // A browser only takes 200 new addresses in ten seconds, and leaves out the rest until those are over. So this looks at how many there were
 // in the last ten seconds, whenever those began. Keys that go down are written at once as long as there are plenty left, and everything else
 // goes along with them or follows a little later. The piano knows from the times when each of them has its turn.
@@ -130,7 +132,7 @@
 		let isSo = false;
 		for ( let i = 0; i < more.length; i += size ) {
 			const kind = more[i] & 0xf0, isDown = more[i + 2] >= 64;
-			if ( kind === 0x90 && more[i + 2] > 0 ) isSo = true;
+			if ( ( kind === 0x90 || kind === 0xa0 ) && more[i + 2] > 0 ) isSo = true;
 			if ( kind !== 0xb0 || more[i + 1] !== 64 || isDown === isPedalDown ) continue;
 			isPedalDown = isDown;
 			isSo = true;
@@ -155,7 +157,7 @@
 		};
 		link.told = note => {
 			if ( typeof note.keyboards !== 'string' ) return;
-			keyboards = note.keyboards.slice( 0, 120 );
+			keyboards = note.keyboards.slice( 0, 120 ) + ( typeof note.analog === 'string' && note.analog ? '\n' + note.analog.slice( 0, 80 ) : '' );
 			write( true );
 		};
 		link.lost = () => {
@@ -184,7 +186,7 @@
 		if ( what === 'open' ) return open( first, second );
 		if ( what === 'back' ) return back( Number( number ), first, second );
 		if ( what === 'midi' ) {
-			link?.tell( { midi: number === 'on', version: PianoLink.version } );
+			link?.tell( { midi: number === 'on', keys: first === 'keys', version: PianoLink.version } );
 			return show();
 		}
 		if ( what === 'wait' ) return say( 'busy' );
