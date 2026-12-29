@@ -13,6 +13,7 @@
 	body { margin: 0; padding: 2.5rem 1.25rem 4rem; min-height: 100vh; background: #17181c; color: #ecebe6; font: 1rem/1.55 system-ui, sans-serif; }
 	main { max-width: 100rem; margin: auto; }
 	h1 { margin: 0; font-size: 1.7rem; }
+	#unofficial { margin: 0; color: var(--soft); }
 	header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
 	a { color: var(--gold); }
 	button, select, input { font: inherit; color: inherit; }
@@ -61,7 +62,10 @@
 <body>
 <main>
 	<header>
-		<h1>s&amp;box Piano helper</h1>
+		<div>
+			<h1>s&amp;box Piano helper</h1>
+			<p id="unofficial">Unofficial, not made by Facepunch. The piano is on the <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3859410992" target="_blank" rel="noreferrer">Steam Workshop</a>.</p>
+		</div>
 		<div id="state" role="status">Looking for the piano</div>
 	</header>
 	<div id="help" hidden><span id="why"></span> <button id="again">Try again</button></div>
