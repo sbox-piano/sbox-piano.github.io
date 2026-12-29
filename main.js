@@ -136,11 +136,11 @@ function showKeyboards() {
 		box.onchange = () => PianoKeyboards.set( one.name, box.checked );
 		name.textContent = one.name;
 		about.className = 'about';
-		about.textContent = one.isOn && one.isBusy ? 'Another program is using it. Close that, or the Windows helper, and plug it in again.' : '';
+		about.textContent = one.isOn && one.isBusy ? 'Another program is using it. Close that and plug it in again.' : '';
 		row.append( box, name, about );
 		return row;
 	} ) );
-	pick( 'midiState' ).textContent = !PianoKeyboards.canAsk ? "This browser can't read MIDI keyboards. Chrome and Edge can." : !isOn ? 'Your browser asks you to allow it.'
+	pick( 'midiState' ).textContent = !PianoKeyboards.canAsk ? "This browser can't read MIDI keyboards." : !isOn ? 'Your browser asks you to allow it.'
 		: !list.length ? 'No keyboard found. Plug it in and switch it on, and it shows up here.' : 'Keep this page open while you play. It can be behind the game.';
 	playNote( JSON.stringify( { keyboards: PianoKeyboards.names() } ) );
 }
@@ -252,8 +252,9 @@ async function add( files ) {
 	} );
 }
 
+// What is dropped on the converter belongs to it and can't be read any more once that is replaced by a fresh one. A copy belongs to this page
 function take( data ) {
-	const files = [ ...data.files ], text = data.getData( 'text/plain' );
+	const files = [ ...data.files ].map( file => structuredClone( file ) ), text = data.getData( 'text/plain' );
 	if ( files.length ) add( files );
 	else if ( /^https?:\/\/\S+$/.test( text.trim() ) ) addRow( text.trim() ).tell( 'Links: drop them on Sheets in the game, or save the file first', 'bad' );
 	else if ( text.trim() ) send( 'text', text.trim().split( '\n' )[0].slice( 0, 60 ), new TextEncoder().encode( text ) );
@@ -325,6 +326,9 @@ async function load() {
 	const mine = frame = document.createElement( 'iframe' );
 	frame.title = 'midi-converter';
 	frame.src = 'converter/index.html';
+
+	// Until it's ready, this page takes what is dropped there. The browser would open the file in its place
+	frame.style.pointerEvents = 'none';
 	const loaded = new Promise( done => frame.onload = done );
 	studio.append( frame );
 	await Promise.race( [ loaded, PianoLink.sleep( 20000 ) ] );
@@ -355,6 +359,7 @@ async function load() {
 		if ( taken && this.download && made.has( this.href ) ) taken( made.get( this.href ) );
 		else click.call( this );
 	};
+	frame.style.pointerEvents = '';
 	const board = inside.navigator.clipboard, writeText = board?.writeText;
 	if ( board ) board.writeText = text => {
 		if ( !taken ) return writeText.call( board, text );

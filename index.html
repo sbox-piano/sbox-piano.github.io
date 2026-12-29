@@ -109,7 +109,7 @@
 	// The piano opens this same page out of sight in the game: with ?game to receive notes and files, and with a question behind the # to
 	// search for sheets. In a browser it's the helper
 	const isGame = location.search === '?game', isSearch = /^#(ask|got)\./.test( location.hash );
-	const parts = isGame ? [ 'link.js?8', 'game.js?8' ] : isSearch ? [ 'sheets.js?1' ] : [ 'link.js?8', 'midi.js?7', 'main.js?6' ];
+	const parts = isGame ? [ 'link.js?8', 'game.js?8' ] : isSearch ? [ 'sheets.js?1' ] : [ 'link.js?8', 'midi.js?7', 'main.js?7' ];
 	if ( isGame || isSearch ) document.querySelector( 'main' ).remove();
 	for ( const part of parts ) {
 		const script = document.createElement( 'script' );
