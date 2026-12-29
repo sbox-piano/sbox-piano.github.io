@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>s&amp;box Piano helper</title>
+<style>
+	:root { color-scheme: dark; --gold: #e0b260; --line: #3a3c44; --box: #202227; --soft: #a9a89f; }
+	* { box-sizing: border-box; }
+	[hidden] { display: none !important; }
+	body { margin: 0; padding: 2.5rem 1.25rem 4rem; min-height: 100vh; background: #17181c; color: #ecebe6; font: 1rem/1.55 system-ui, sans-serif; }
+	main { max-width: 100rem; margin: auto; }
+	h1 { margin: 0; font-size: 1.7rem; }
+	header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
+	a { color: var(--gold); }
+	button, select, input { font: inherit; color: inherit; }
+	button { padding: .45rem .95rem; border: 1px solid var(--line); border-radius: .5rem; background: #2a2c33; cursor: pointer; }
+	button:hover:not(:disabled) { border-color: var(--gold); }
+	button:disabled { opacity: .45; cursor: default; }
+	button.main { border-color: var(--gold); background: var(--gold); color: #1c1812; font-weight: 600; }
+	:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+	#state { display: flex; align-items: center; gap: .6rem; }
+	#state::before { content: ''; flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: #8d8f97; }
+	#state.busy::before { background: var(--gold); }
+	#state.on::before { background: #74da74; }
+	#state.off::before { background: #e2705c; }
+	#help { margin: 0 0 1.25rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--box); }
+	h2 { margin: 0; font-size: 1.15rem; }
+	#ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1.25rem; }
+	#midi { padding: 1.1rem 1.25rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--box); }
+	#midi .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
+	#midi p { margin: .35rem 0 0; color: var(--soft); }
+	#midi #muted { color: #f0c56e; }
+	#midi button { margin-top: .9rem; }
+	#keyboards label { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; margin-top: .7rem; cursor: pointer; }
+	#keyboards input { width: 1.05rem; height: 1.05rem; accent-color: var(--gold); }
+	#keyboards .about { color: #f0998a; }
+	#played { color: #9fe09f; font-variant-numeric: tabular-nums; }
+	#drop { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.75rem 1.25rem; border: 2px dashed #555862; border-radius: .9rem; background: var(--box); text-align: center; }
+	#drop strong { display: block; font-size: 1.25rem; }
+	#drop p { margin: .35rem 0 1.1rem; color: var(--soft); }
+	body.over #drop { border-color: var(--gold); background: #2b2820; }
+	ul { list-style: none; margin: 1.25rem 0 0; padding: 0; }
+	li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem 1rem; padding: .6rem .2rem; border-bottom: 1px solid var(--line); }
+	li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	li .about { color: var(--soft); }
+	li.good .about { color: #9fe09f; }
+	li.bad .about { color: #f0998a; }
+	li progress { grid-column: 1 / -1; width: 100%; height: .3rem; accent-color: var(--gold); }
+	li button { grid-column: 1 / -1; justify-self: start; }
+	#studio { margin-top: 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--box); overflow: hidden; }
+	#studio .top { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .8rem 1rem; }
+	#studio .name { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+	#studio .said { flex-basis: 100%; margin: 0; color: var(--soft); }
+	#studio iframe { display: block; width: 100%; height: max(32rem, 82vh); border: 0; border-top: 1px solid var(--line); background: #2d2a32; }
+	footer { margin-top: 2.5rem; color: var(--soft); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+	<header>
+		<h1>s&amp;box Piano helper</h1>
+		<div id="state" role="status">Looking for the piano</div>
+	</header>
+	<div id="help" hidden><span id="why"></span> <button id="again">Try again</button></div>
+	<div id="ways">
+	<section id="midi">
+		<div class="top"><h2>Play with a MIDI keyboard</h2><span id="played"></span></div>
+		<p id="midiState" role="status"></p>
+		<p id="muted" hidden>MIDI is switched off at your piano. Click the MIDI button there.</p>
+		<div id="keyboards"></div>
+		<button id="allow" class="main">Connect my keyboard</button>
+	</section>
+	<section id="drop">
+		<strong>Drop your sheets here</strong>
+		<p>Pictures, PDFs and texts, and Ctrl + V works too. MIDI files open in the converter below, and so do sheets it saved (JSON).</p>
+		<button id="choose" class="main">Choose files</button>
+		<input id="files" type="file" multiple hidden accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.avif,.pdf,.txt,.mid,.midi,.json">
+	</section>
+	</div>
+	<ul id="list" aria-live="polite"></ul>
+	<section id="studio" aria-labelledby="make">
+		<div class="top">
+			<h2 id="make">Make a sheet from a MIDI file</h2>
+			<span class="name"></span>
+			<button class="main picture" disabled>Add to the piano as picture</button>
+			<button class="text" disabled>As text</button>
+			<p class="said" role="status" hidden></p>
+		</div>
+	</section>
+	<footer>
+		<p>Your notes and files go straight from this browser to the game on your PC. Nothing is uploaded. The two are introduced to each other by a
+		public meeting service (<a href="https://peerjs.com/" rel="noreferrer">PeerJS</a>). It sees your IP address, as every website does, but never gets your notes or files.</p>
+		<p>The converter for MIDI files is <a href="https://midi-converter.arijan.dev/" rel="noreferrer">midi-converter</a> by ArijanJ
+		(<a href="converter/LICENSE">MIT licence</a>). This page has a copy of it that follows
+		<a href="https://github.com/ArijanJ/midi-converter" rel="noreferrer">his own</a>.</p>
+		<p>s&amp;box Piano also opens this page out of sight to search for sheets on <a href="https://vp-sheets.arijan.dev/" rel="noreferrer">vp-sheets.arijan.dev</a>
+		and for the lists of your favourite collections, which are on Trello, because an addon can't ask a website by itself.</p>
+	</footer>
+</main>
+<script>
+{
+	// The piano opens this same page out of sight in the game: with ?game to receive notes and files, and with a question behind the # to
+	// search for sheets. In a browser it's the helper
+	const isGame = location.search === '?game', isSearch = /^#(ask|got)\./.test( location.hash );
+	const parts = isGame ? [ 'link.js?8', 'game.js?8' ] : isSearch ? [ 'sheets.js?1' ] : [ 'link.js?8', 'midi.js?7', 'main.js?6' ];
+	if ( isGame || isSearch ) document.querySelector( 'main' ).remove();
+	for ( const part of parts ) {
+		const script = document.createElement( 'script' );
+		if ( part.startsWith( 'main' ) ) script.type = 'module';
+		script.src = part;
+		script.async = false;
+		document.body.append( script );
+	}
+}
+</script>
+</body>
+</html>
