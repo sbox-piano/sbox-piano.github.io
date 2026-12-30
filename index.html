@@ -112,7 +112,8 @@
 	// The piano opens this same page out of sight in the game: with ?game to receive notes and files, and with a question behind the # to
 	// search for sheets. With ?picture= it shows a picture that is too tall for the game. In a browser it's the helper
 	const isGame = location.search === '?game', isSearch = /^#(ask|got)\./.test( location.hash ), isPicture = location.search.startsWith( '?picture=' );
-	const parts = isGame ? [ 'link.js?9', 'game.js?9' ] : isSearch ? [ 'sheets.js?1' ] : isPicture ? [ 'picture.js?1' ] : [ 'link.js?9', 'midi.js?7', 'analog.js?1', 'main.js?8' ];
+	const parts = isGame ? [ 'link.js?9', 'game.js?9' ] : isSearch ? [ 'sheets.js?1' ] : isPicture ? [ 'reader.js?1', 'picture.js?2' ] : [ 'link.js?9', 'midi.js?7', 'analog.js?1', 'main.js?8' ];
+	if ( isPicture ) document.documentElement.style.background = document.body.style.background = '#fff';
 	if ( isGame || isSearch || isPicture ) document.querySelector( 'main' ).remove();
 	for ( const part of parts ) {
 		const script = document.createElement( 'script' );
